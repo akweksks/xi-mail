@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-const state = vi.hoisted(() => ({ permissions: [], authenticated: false, saved: null }));
+const state = vi.hoisted(() => ({ permissions: [], authenticated: false, revoked: false, saved: null }));
 vi.mock('../../src/utils/jwt-utils', () => ({ default: { verifyToken: async () => state.authenticated ? { userId: 1, token: 'test' } : null } }));
 vi.mock('../../src/service/session-service', () => ({ default: {
 	get: async () => ({ tokens: ['test'], user: { userId: 1, email: 'editor@example.net' }, refreshTime: new Date().toISOString() }),
-	isExpired: () => false, touch: () => false,
+	isExpired: () => false, isRevoked: async () => state.revoked, touch: () => false,
 } }));
 vi.mock('../../src/service/user-service', () => ({ default: {} }));
 vi.mock('../../src/service/perm-service', () => ({ default: { userPermKeys: async () => state.permissions } }));
@@ -17,7 +17,7 @@ import KvConst from '../../src/const/kv-const';
 let env;
 beforeEach(() => {
 	vi.restoreAllMocks();
-	state.authenticated = true; state.permissions = []; state.saved = null;
+	state.authenticated = true; state.revoked = false; state.permissions = []; state.saved = null;
 	env = { admin: 'owner@example.net', kv: {
 		get: vi.fn(async key => key === KvConst.WECOM ? state.saved : null),
 		put: vi.fn(async (key, value) => { state.saved = JSON.parse(value); }),
@@ -27,6 +27,16 @@ const request = (path, method = 'GET', data) => app.request(`/setting/wecom/${pa
 	method, headers: { 'Content-Type': 'application/json' },
 	...(data ? { body: JSON.stringify(data) } : {}),
 }, env);
+
+it('rejects revoked sessions even with WeCom read and write permissions', async () => {
+	state.permissions = ['setting:query', 'setting:set'];
+	state.revoked = true;
+	for (const [path, method] of [['query', 'GET'], ['set', 'PUT'], ['test', 'POST']]) {
+		const response = await request(path, method, method === 'GET' ? undefined : {});
+		expect((await response.json()).code).toBe(401);
+	}
+	expect(env.kv.put).not.toHaveBeenCalled();
+});
 
 it('enforces login, read permission, and separate save/test permissions', async () => {
 	state.authenticated = false;
