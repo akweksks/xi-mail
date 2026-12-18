@@ -50,6 +50,8 @@ CLOUDFLARE_API_TOKEN=...
 
 ## 4. 部署并初始化
 
+部署默认关闭 `workers.dev` 和版本预览地址。请先为子 Worker 绑定自定义域名，并把下文的 `sub.example.com` 换成实际域名。临时调试时可在 Cloudflare 后台手动开启默认域名，下次部署会再次关闭。
+
 ```bash
 npx wrangler deploy
 
@@ -69,11 +71,11 @@ npx wrangler secret put api_token
 
 ```bash
 # 初始化数据库（只需执行一次）
-curl -H "x-api-token: <api_token>" https://xi-mail-sub.<你的子域>.workers.dev/init
+curl -H "x-api-token: <api_token>" https://sub.example.com/init
 # 返回 Database initialized 即成功
 
 # 确认能读到域名
-curl -H "x-api-token: <api_token>" https://xi-mail-sub.<你的子域>.workers.dev/api/info
+curl -H "x-api-token: <api_token>" https://sub.example.com/api/info
 ```
 
 子 Worker 推荐用上面的命令行完成部署。完整步骤见[命令部署](https://xi-mail-docs.azx.us/guide/cli)。
@@ -94,7 +96,7 @@ curl -H "x-api-token: <api_token>" https://xi-mail-sub.<你的子域>.workers.de
 配置完成后给该域名任意地址发一封信，执行下面的命令能看到邮件即说明收信正常：
 
 ```bash
-curl -H "x-api-token: <api_token>" "https://xi-mail-sub.<你的子域>.workers.dev/api/sync?address=test@a.com"
+curl -H "x-api-token: <api_token>" "https://sub.example.com/api/sync?address=test@a.com"
 ```
 
 ## API
@@ -114,16 +116,16 @@ curl -H "x-api-token: <api_token>" "https://xi-mail-sub.<你的子域>.workers.d
 
 ```bash
 # 查询域名列表
-curl -H "x-api-token: your-token" https://your-sub-worker.workers.dev/api/domains
+curl -H "x-api-token: your-token" https://sub.example.com/api/domains
 
 # 查询邮件
-curl -H "x-api-token: your-token" "https://your-sub-worker.workers.dev/api/mails?address=test@sub-domain.com&limit=10"
+curl -H "x-api-token: your-token" "https://sub.example.com/api/mails?address=test@sub-domain.com&limit=10"
 ```
 
 ## 6. 与主 Worker 对接
 
 1. 在主 Worker 的 **系统设置 → 子服务器** 中点击「添加子服务器」
-2. 填入名称、子 Worker 的 URL（如 `https://xi-mail-sub.<你的子域>.workers.dev`）和 `api_token`
+2. 填入名称、子 Worker 的 URL（如 `https://sub.example.com`）和 `api_token`
 3. 点击「测试连接」验证后保存，列表中会显示读取到的域名（子 Worker 改了域名后点「重新读取域名」）
 4. 子 Worker 的域名会出现在主站的域名列表中：用户可直接添加该域名的邮箱（普通用户需在「权限等级」里放开该域名）
 5. 主站每分钟（以及打开收件箱、全部邮件时）从子 Worker 拉取新邮件，按主站的收信规则投递：有对应邮箱的进入该邮箱，没有的按「无收件人邮件」设置进入「全部邮件」。之后和普通邮件一样查看、星标、删除

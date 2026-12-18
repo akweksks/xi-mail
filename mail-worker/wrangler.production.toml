@@ -6,6 +6,8 @@ compatibility_date = "2025-06-04"
 # email binding is part of every production deployment, so it is not a manual
 # Cloudflare dashboard step.
 keep_vars = true
+workers_dev = false
+preview_urls = false
 
 [[send_email]]
 name = "EMAIL"
