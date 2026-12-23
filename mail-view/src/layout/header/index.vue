@@ -20,11 +20,14 @@
         <Icon icon="mingcute:moon-line" width="17" height="17" />
       </button>
 
-      <button class="tool-btn" @click="openNotice" aria-label="Notice">
+      <button class="tool-btn notice-trigger" @click="openNotice" :aria-label="$t(uiStore.noticeUnread ? 'noticeUnread' : 'noticeTitle')"
+              :title="$t(uiStore.noticeUnread ? 'noticeUnread' : 'noticeTitle')">
         <Icon icon="mingcute:notification-line" width="18" height="18" />
+        <span v-if="uiStore.noticeUnread" class="notice-dot" aria-hidden="true"></span>
       </button>
 
-      <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" popper-class="detail-dropdown">
+      <el-dropdown ref="userinfoRef" @visible-change="e => userInfoShow = e" popper-class="detail-dropdown"
+                   placement="bottom-end" :popper-options="rightEdgePopper" max-height="calc(100dvh - 80px)">
         <button type="button" class="avatar-btn" :aria-label="$t('accountMenu')" @click="userInfoHide">
           <div class="avatar-circle">
             <UserAvatar :seed="avatarSeed" :size="32" />
@@ -89,6 +92,7 @@ import router from "@/router";
 import hanburger from '@/components/hamburger/index.vue'
 import {logout} from "@/request/login.js";
 import {Icon} from "@iconify/vue";
+import {rightEdgePopper} from '@/config/toolbar-popper.js'
 import {useUiStore} from "@/store/ui.js";
 import {useUserStore} from "@/store/user.js";
 import {useEmailStore} from '@/store/email.js';
@@ -351,6 +355,12 @@ function clickLogout() {
   }
 }
 
+.notice-trigger { position:relative; }
+.notice-dot {
+  position:absolute; top:calc(50% - 11px); left:calc(50% + 4px);
+  width:7px; height:7px; border-radius:50%; background:#ef4444;
+  box-shadow:0 0 0 1.5px var(--el-bg-color); pointer-events:none;
+}
 .lang-btn {
   font-size: 12px;
   font-weight: 600;

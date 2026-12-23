@@ -1,4 +1,5 @@
 import KvConst from '../const/kv-const';
+import {readBoard, legacyBoard, publishedBoard, saveBoard} from './notice-service';
 import setting from '../entity/setting';
 import orm from '../entity/orm';
 import {verifyRecordType} from '../const/entity-const';
@@ -183,7 +184,7 @@ const settingService = {
 
 	async get(c, showSiteKey = false) {
 
-		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig, loadingStyle, attachmentPolicy, attachmentUsage, wecom] = await Promise.all([
+		const [settings, recordList, tgMsgCode, loginPolicy, feishuConfig, loadingStyle, attachmentPolicy, attachmentUsage, wecom, board] = await Promise.all([
 			this.query(c),
 			verifyRecordService.selectListByIP(c),
 			this.telegramCodeEnabled(c),
@@ -192,9 +193,11 @@ const settingService = {
 			readLoadingStyle(c.env),
 			attachmentPolicyService.get(c),
 			attachmentPolicyService.usage(c),
-			wecomService.query(c)
+			wecomService.query(c),
+			readBoard(c)
 		]);
 		const { tgBotToken, ...settingRow } = settings;
+		settingRow.noticeBoard = board || legacyBoard(settings);
 		settingRow.hasTgBotToken = Boolean(tgBotToken);
 		delete settingRow.regKeyHintEn;
 
@@ -246,6 +249,10 @@ const settingService = {
 	},
 
 	async set(c, params) {
+		if (Object.hasOwn(params,'noticeBoard')) {
+			if (Object.keys(params).length !== 1) throw BizError.translated('noticeInvalid',400);
+			return saveBoard(c,params.noticeBoard,await this.query(c));
+		}
 		if (Object.hasOwn(params, 'cleanupPolicy')) {
 			if (Object.keys(params).length !== 1) throw BizError.translated('cleanupPolicyInvalid', 400);
 			return saveCleanupPolicy(c, params.cleanupPolicy);
@@ -490,7 +497,7 @@ const settingService = {
 	// Session-authenticated client configuration. Keep public login copy and
 	// ordinary mailbox UI settings separate from the anonymous bootstrap.
 	async clientConfig(c) {
-		const [row, loadingStyle] = await Promise.all([this.query(c), readLoadingStyle(c.env)]);
+		const [row, loadingStyle, board] = await Promise.all([this.query(c), readLoadingStyle(c.env),readBoard(c)]);
 		return {
 			...this.loginConfig(row),
 			loadingStyle,
@@ -501,14 +508,15 @@ const settingService = {
 			addVerifyOpen: row.addVerifyOpen,
 			send: row.send,
 			objectProxyBase: row.objectProxyBase,
-			noticeTitle: row.noticeTitle,
-			noticeContent: row.noticeContent,
+			noticeBoard: publishedBoard(board || legacyBoard(row)),
+			noticeTitle: !board && row.notice === 0 ? row.noticeTitle : '',
+			noticeContent: !board && row.notice === 0 ? row.noticeContent : '',
 			noticeType: row.noticeType,
 			noticeDuration: row.noticeDuration,
 			noticePosition: row.noticePosition,
 			noticeWidth: row.noticeWidth,
 			noticeOffset: row.noticeOffset,
-			notice: row.notice,
+			notice: board ? 1 : row.notice,
 			randomPrefixLength: row.randomPrefixLength,
 			translation: row.translation,
 			layoutMode: row.layoutMode || 'default',

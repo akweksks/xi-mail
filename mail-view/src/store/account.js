@@ -5,6 +5,7 @@ export const useAccountStore = defineStore('account', {
         currentAccountId: 0,
         currentAccount: {},
         changeAccountName: null,
+        mailboxRevision: 0,
         changeUserAccountName: ''
     })
 })
